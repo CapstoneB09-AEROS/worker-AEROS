@@ -1,5 +1,6 @@
 const supabase = require('../config/supabaseClient');
 
+//mastiin hardware terdaftar
 async function assertActiveDevice(deviceId) {
   const { data, error } = await supabase.from('devices')
     .select('device_id,is_active').eq('device_id', deviceId).maybeSingle();

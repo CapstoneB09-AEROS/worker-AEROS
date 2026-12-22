@@ -6,9 +6,8 @@ const HEX_32 = /^[0-9a-f]{32}$/;
 const HEX_64 = /^[0-9a-f]{64}$/;
 const LEVEL_NAMES = ['normal', 'waspada', 'bahaya'];
 
+//mengambil secret key
 function secretForDevice(deviceId) {
-  // One-device prototype. Replace with a server-side per-device secret lookup
-  // when onboarding multiple devices. Never accept a secret from the payload.
   const secret = process.env.HMAC_SECRET;
   if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error('HMAC_SECRET wajib minimal 32 byte');
@@ -17,10 +16,12 @@ function secretForDevice(deviceId) {
   return secret;
 }
 
+//menghitung signature
 function signatureFor(canonical, secret) {
   return crypto.createHmac('sha256', secret).update(canonical, 'utf8').digest('hex');
 }
 
+//mengecek signature hitungan dan esp
 function checkSignature(canonical, signature, secret) {
   if (typeof signature !== 'string' || !HEX_64.test(signature)) return false;
   const expected = Buffer.from(signatureFor(canonical, secret), 'hex');
@@ -28,8 +29,8 @@ function checkSignature(canonical, signature, secret) {
   return crypto.timingSafeEqual(expected, supplied);
 }
 
+//menggabungkan telemetry agar bisa dihitung dengan HMAC
 function canonicalReading(p) {
-  // Versi 4 menandatangani co_level|co2_level sebagai ganti status.
   const gas = p.version === 4
     ? [p.co_level, p.co2_level]
     : [p.status];
@@ -42,6 +43,7 @@ function canonicalReading(p) {
   ].join('|');
 }
 
+//verifikasi data
 function verifyReading(p, nowSeconds = Math.floor(Date.now() / 1000)) {
   if (!p || ![3, 4].includes(p.version) || !DEVICE_ID_PATTERN.test(p.device_id || '')) {
     throw new Error('Versi atau identitas perangkat tidak valid');
@@ -97,6 +99,7 @@ function verifyReading(p, nowSeconds = Math.floor(Date.now() / 1000)) {
   return p;
 }
 
+//membuat ack
 function signedDataAck(deviceId, nonce) {
   const p = { version: 2, device_id: deviceId, nonce, result: 'stored' };
   p.signature = signatureFor(`dataack2|${deviceId}|${nonce}|stored`, secretForDevice(deviceId));

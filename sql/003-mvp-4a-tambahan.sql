@@ -1,26 +1,19 @@
--- SALINAN dari dokumentasi/keputusan/rancangan-database-mvp.md bagian 4a (3 Nov 2026). Sumber kebenaran: dokumen itu; jangan diubah di sini saja.
--- Jalankan di Supabase -> SQL Editor oleh pemilik database, SEKALI dan UTUH (satu transaksi). Butuh PostgreSQL 15 atau lebih.
--- Aman dijalankan kapan saja: tidak merusak worker lama.
 begin;
 
--- A1. sensor_readings: tingkat per gas, buzzer, tautan ke peringatan
 alter table public.sensor_readings
   add column if not exists co_level smallint not null default 0 check (co_level between 0 and 2),
   add column if not exists co2_level smallint not null default 0 check (co2_level between 0 and 2),
   add column if not exists buzzer_state text check (buzzer_state in ('on','off')),
   add column if not exists event_id uuid;
--- bacaan hanya boleh menunjuk peringatan milik perangkat yang sama (butuh PostgreSQL 15 atau lebih)
 alter table public.alert_logs add constraint uq_alert_logs_id_device unique (id, device_id);
 alter table public.sensor_readings add constraint fk_sensor_readings_alert
   foreign key (event_id, device_id) references public.alert_logs (id, device_id) on delete set null (event_id);
 create index if not exists idx_sensor_readings_event on public.sensor_readings (event_id);
 create index if not exists idx_sensor_readings_device_time on public.sensor_readings (device_id, measured_at desc);
 
--- A2. data lama: dianggap CO2 saja (CO nonaktif sebelum 2 Nov)
 update public.sensor_readings
   set co2_level = case status when 'bahaya' then 2 when 'waspada' then 1 else 0 end;
 
--- A3. view untuk aplikasi: gas dan tingkat tiap peringatan
 create or replace view public.v_alert_gas as
 select r.event_id as alert_id, g.gas,
        max(g.tingkat) as tingkat_maks,

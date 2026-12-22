@@ -1,6 +1,7 @@
 const supabase = require('../config/supabaseClient');
 const { assertActiveDevice } = require('./deviceRegistry');
 
+//
 async function handleDevicePresence(deviceId, status) {
   if (status !== 'ONLINE' && status !== 'OFFLINE') return;
   await assertActiveDevice(deviceId);
